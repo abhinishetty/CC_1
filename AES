@@ -1,0 +1,116 @@
+import javax.crypto.Cipher;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.util.Base64;
+
+public class AESEncryptionUtil {
+    private static final String AES = "AES";
+    private static final String AES_KEY = "1234567890123456"; // 16-char key (128-bit)
+
+    // Generate AES SecretKey
+    public static SecretKey getAESKey() {
+        return new SecretKeySpec(AES_KEY.getBytes(), AES);
+    }
+
+    // Encrypt message using AES
+    public static String encrypt(String message, SecretKey key) throws Exception {
+        Cipher cipher = Cipher.getInstance(AES);
+        cipher.init(Cipher.ENCRYPT_MODE, key);
+        byte[] encryptedBytes = cipher.doFinal(message.getBytes());
+        return Base64.getEncoder().encodeToString(encryptedBytes);
+    }
+
+    // Decrypt message using AES
+    public static String decrypt(String encryptedMessage, SecretKey key) throws Exception {
+        Cipher cipher = Cipher.getInstance(AES);
+        cipher.init(Cipher.DECRYPT_MODE, key);
+        byte[] decodedBytes = Base64.getDecoder().decode(encryptedMessage);
+        byte[] decryptedBytes = cipher.doFinal(decodedBytes);
+        return new String(decryptedBytes);
+    }
+}
+
+
+
+
+============
+
+import java.io.*;
+import java.net.*;
+import javax.crypto.SecretKey;
+
+public class Client {
+    public static void main(String[] args) {
+        try {
+            // Connect to server on localhost:8080
+            Socket socket = new Socket("localhost", 8080);
+
+            // Prepare message
+            SecretKey key = AESEncryptionUtil.getAESKey();
+            String message = "Hello,Server.......";
+            String encryptedMessage = AESEncryptionUtil.encrypt(message, key);
+
+            System.out.println("Encrypted message: " + encryptedMessage);
+
+            // Send encrypted message
+            PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+            out.println(encryptedMessage);
+
+            // Receive server response
+            BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+            System.out.println("Server Response: " + in.readLine());
+
+            // Close connections
+            in.close();
+            out.close();
+            socket.close();
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+}
+
+
+============
+import java.io.*;
+import java.net.*;
+import javax.crypto.SecretKey;
+
+public class Server {
+    public static void main(String[] args) {
+        try {
+            ServerSocket serverSocket = new ServerSocket(8080);
+            System.out.println("Server is running...");
+
+            while (true) {
+                Socket socket = serverSocket.accept();
+                System.out.println("Client connected");
+
+                BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+                String encryptedMessage = in.readLine();
+                System.out.println("Received encrypted message: " + encryptedMessage);
+
+                SecretKey key = AESEncryptionUtil.getAESKey();
+
+                try {
+                    // Try to decrypt message
+                    String decryptedMessage = AESEncryptionUtil.decrypt(encryptedMessage, key);
+                    System.out.println("Decrypted message: " + decryptedMessage);
+
+                    PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+                    out.println("Message received & decrypted successfully");
+                } catch (Exception e) {
+                    // If decryption fails
+                    System.out.println("Failed to decrypt message");
+                    PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+                    out.println("Only encrypted messages are processed");
+                }
+
+                socket.close();
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+}
+
